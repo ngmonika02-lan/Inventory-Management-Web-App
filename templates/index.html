@@ -1,0 +1,268 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory Management System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<header class="header">
+    <div>
+        <h1>Inventory Manager</h1>
+        <p>Manage your products, stock and sales</p>
+    </div>
+    <span class="header-tag">IMS Dashboard</span>
+</header>
+
+<main class="container">
+
+    <!-- Notifications -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="message {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Dashboard cards -->
+    <section class="stats">
+
+        <div class="stat-card">
+            <p>Total Products</p>
+            <h2>{{ summary.product_count }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Available Units</p>
+            <h2>{{ summary.total_units }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Inventory Value</p>
+            <h2>₹{{ "%.2f"|format(summary.total_value) }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Total Revenue</p>
+            <h2>₹{{ "%.2f"|format(sales_summary.revenue) }}</h2>
+        </div>
+
+    </section>
+
+    <!-- Add product -->
+    <section class="panel">
+        <h2>Add New Product</h2>
+
+        <form action="{{ url_for('add_product') }}" method="POST" class="product-form">
+
+            <input type="text" name="name"
+                   placeholder="Product name" required>
+
+            <input type="text" name="sku"
+                   placeholder="Product code / SKU" required>
+
+            <input type="number" name="price"
+                   placeholder="Price (₹)" min="0" step="0.01" required>
+
+            <input type="number" name="quantity"
+                   placeholder="Quantity" min="0" required>
+
+            <button type="submit">Add Product</button>
+
+        </form>
+    </section>
+
+    <!-- Product inventory -->
+    <section class="panel">
+
+        <div class="section-heading">
+            <h2>Product Inventory</h2>
+            <span>{{ products|length }} products</span>
+        </div>
+
+        {% if products %}
+
+        <div class="table-wrapper">
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>SKU</th>
+                        <th>Price</th>
+                        <th>Stock</th>
+                        <th>Update</th>
+                        <th>Restock</th>
+                        <th>Sale</th>
+                        <th>Delete</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for product in products %}
+
+                    <tr>
+                        <td>{{ product.name }}</td>
+                        <td>{{ product.sku }}</td>
+                        <td>₹{{ "%.2f"|format(product.price) }}</td>
+
+                        <td>
+                            {% if product.quantity <= 5 %}
+                                <span class="stock low">
+                                    {{ product.quantity }} Low
+                                </span>
+                            {% else %}
+                                <span class="stock">
+                                    {{ product.quantity }}
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Update product -->
+                        <td>
+                            <form action="{{ url_for('update_product', product_id=product.id) }}"
+                                  method="POST" class="small-form">
+
+                                <input type="text" name="name"
+                                       value="{{ product.name }}" required>
+
+                                <input type="number" name="price"
+                                       value="{{ product.price }}"
+                                       min="0" step="0.01" required>
+
+                                <input type="number" name="quantity"
+                                       value="{{ product.quantity }}"
+                                       min="0" required>
+
+                                <button class="small-button" type="submit">
+                                    Save
+                                </button>
+
+                            </form>
+                        </td>
+
+                        <!-- Restock -->
+                        <td>
+                            <form action="{{ url_for('restock_product', product_id=product.id) }}"
+                                  method="POST" class="small-form">
+
+                                <input type="number" name="quantity"
+                                       placeholder="Quantity" min="1" required>
+
+                                <button class="small-button" type="submit">
+                                    Add
+                                </button>
+
+                            </form>
+                        </td>
+
+                        <!-- Record sale -->
+                        <td>
+                            <form action="{{ url_for('sell_product', product_id=product.id) }}"
+                                  method="POST" class="small-form">
+
+                                <input type="number" name="quantity"
+                                       placeholder="Quantity"
+                                       min="1" max="{{ product.quantity }}" required>
+
+                                <button class="small-button sell-button" type="submit">
+                                    Sell
+                                </button>
+
+                            </form>
+                        </td>
+
+                        <!-- Delete -->
+                        <td>
+                            <form action="{{ url_for('delete_product', product_id=product.id) }}"
+                                  method="POST"
+                                  onsubmit="return confirm('Delete this product?');">
+
+                                <button class="small-button delete-button" type="submit">
+                                    Delete
+                                </button>
+
+                            </form>
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+            </table>
+        </div>
+
+        {% else %}
+
+            <p class="empty">
+                No products added yet. Add your first product above.
+            </p>
+
+        {% endif %}
+
+    </section>
+
+    <!-- Recent sales -->
+    <section class="panel">
+
+        <div class="section-heading">
+            <h2>Recent Sales</h2>
+            <span>{{ sales_summary.sales_count }} total sales</span>
+        </div>
+
+        {% if recent_sales %}
+
+        <div class="table-wrapper">
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Quantity Sold</th>
+                        <th>Unit Price</th>
+                        <th>Total</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for sale in recent_sales %}
+
+                    <tr>
+                        <td>{{ sale.product_name }}</td>
+                        <td>{{ sale.quantity }}</td>
+                        <td>₹{{ "%.2f"|format(sale.unit_price) }}</td>
+                        <td>₹{{ "%.2f"|format(sale.total) }}</td>
+                        <td>{{ sale.sold_at }}</td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+            </table>
+        </div>
+
+        {% else %}
+
+            <p class="empty">No sales recorded yet.</p>
+
+        {% endif %}
+
+    </section>
+
+</main>
+
+<footer>
+    Inventory Management System | Python + Flask + SQLite
+</footer>
+
+</body>
+</html>
